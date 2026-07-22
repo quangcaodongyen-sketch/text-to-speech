@@ -278,8 +278,8 @@ export default function App() {
   const [voiceId2, setVoiceId2] = useState<string>(VOICES_BY_LANGUAGE['vi'].male[0].id);
   
   // Dialogue Names
-  const [speaker1Name, setSpeaker1Name] = useState("A");
-  const [speaker2Name, setSpeaker2Name] = useState("B");
+  const [speaker1Name, setSpeaker1Name] = useState("Nam");
+  const [speaker2Name, setSpeaker2Name] = useState("Nữ");
 
   const [speed, setSpeed] = useState(1.0);
   const [pitch, setPitch] = useState(0);
@@ -291,7 +291,8 @@ export default function App() {
   // Listening Test Options
   const [enablePartName, setEnablePartName] = useState(false);
   const [partNameText, setPartNameText] = useState("Part 1");
-  const [enableReadTwice, setEnableReadTwice] = useState(false);
+  const [readCount, setReadCount] = useState(1);
+  const [enableListenAgain, setEnableListenAgain] = useState(true);
   const [enableTingSound, setEnableTingSound] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -341,21 +342,26 @@ export default function App() {
       let processedText = text;
       
       if (!isSSML) {
+        let baseBlock = text;
+        const speakerToUse = (mode === 'dialogue' && speaker1Name) ? `${speaker1Name}: ` : '';
+
+        let blocks: string[] = [];
+        
+        // Thêm tiêu đề Part (được đọc bởi nhân vật 1 nếu là hội thoại)
         if (enablePartName && partNameText.trim()) {
-           if (mode === 'dialogue') {
-              processedText = `${speaker1Name}: ${partNameText}.\n\n${processedText}`;
-           } else {
-              processedText = `${partNameText}.\n\n${processedText}`;
+           blocks.push(`${speakerToUse}${partNameText}.`);
+        }
+        
+        // Lặp lại số lần đọc
+        for (let i = 0; i < readCount; i++) {
+           blocks.push(baseBlock);
+           // Thêm "Listen again!" giữa các lần đọc
+           if (i < readCount - 1 && enableListenAgain) {
+              blocks.push(`${speakerToUse}Listen again!`);
            }
         }
         
-        if (enableReadTwice) {
-           if (mode === 'dialogue') {
-              processedText = `${processedText}\n\n${speaker1Name}: Listen again.\n\n${text}`;
-           } else {
-              processedText = `${processedText}\n\nListen again.\n\n${text}`;
-           }
-        }
+        processedText = blocks.join('\n\n');
       }
 
       const base64Audio = await generateSpeech({
@@ -384,7 +390,7 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, [text, selectedVoice1, selectedVoice2, speed, pitch, isSSML, violations, mode, speaker1Name, speaker2Name, enablePartName, partNameText, enableReadTwice, enableTingSound]);
+  }, [text, selectedVoice1, selectedVoice2, speed, pitch, isSSML, violations, mode, speaker1Name, speaker2Name, enablePartName, partNameText, readCount, enableListenAgain, enableTingSound]);
   
   const handleDownload = useCallback(() => {
     if (!audioUrl) return;
@@ -682,7 +688,7 @@ export default function App() {
                 className="flex-grow w-full resize-none rounded-lg border border-slate-700 bg-slate-800 p-4 text-sm text-slate-200 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono leading-relaxed min-h-[300px]"
                 placeholder={
                   mode === 'dialogue' 
-                  ? `${speaker1Name}: Xin chào!\n${speaker2Name}: Chào bạn.\n...`
+                  ? `VD Bài hội thoại 2 nhân vật (App tự động nhận diện theo Tên: Nội dung)\n\nLan: Xin chào!\nNam: Chào bạn.\n...`
                   : (isSSML ? '<speak>Hello <emphasis>world</emphasis>!</speak>' : "Nhập văn bản cần đọc tại đây...")
                 }
                 value={text}
@@ -717,23 +723,39 @@ export default function App() {
                   <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
                   Tùy chọn bài nghe (Listening Test)
                 </div>
-                <div className="flex flex-col sm:flex-row gap-4 mt-2">
+                <div className="flex flex-col sm:flex-row gap-5 mt-3 items-start sm:items-center flex-wrap">
                   <div className="flex items-center gap-2">
-                    <input type="checkbox" id="cb-part" checked={enablePartName} onChange={e => setEnablePartName(e.target.checked)} disabled={isSSML} className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-700 text-blue-600 focus:ring-blue-500 disabled:opacity-50" />
-                    <label htmlFor="cb-part" className={`text-xs ${isSSML ? 'text-slate-600' : 'text-slate-300'}`}>Đọc tiêu đề</label>
+                    <input type="checkbox" id="cb-part" checked={enablePartName} onChange={e => setEnablePartName(e.target.checked)} disabled={isSSML} className="h-4 w-4 rounded border-slate-600 bg-slate-700 text-blue-600 focus:ring-blue-500 disabled:opacity-50 cursor-pointer" />
+                    <label htmlFor="cb-part" className={`text-xs font-medium cursor-pointer ${isSSML ? 'text-slate-600' : 'text-slate-200'}`}>Đọc tiêu đề</label>
                     {enablePartName && !isSSML && (
-                      <input type="text" value={partNameText} onChange={e => setPartNameText(e.target.value)} className="w-16 px-1.5 py-0.5 text-xs bg-slate-900 border border-slate-700 rounded focus:ring-1 focus:ring-blue-500 outline-none text-white" placeholder="Part 1" />
+                      <input type="text" value={partNameText} onChange={e => setPartNameText(e.target.value)} className="w-20 px-2 py-1 text-xs bg-slate-900 border border-slate-600 rounded focus:ring-1 focus:ring-blue-500 outline-none text-white shadow-inner" placeholder="Part 1" />
                     )}
                   </div>
                   
                   <div className="flex items-center gap-2">
-                    <input type="checkbox" id="cb-twice" checked={enableReadTwice} onChange={e => setEnableReadTwice(e.target.checked)} disabled={isSSML} className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-700 text-blue-600 focus:ring-blue-500 disabled:opacity-50" />
-                    <label htmlFor="cb-twice" className={`text-xs ${isSSML ? 'text-slate-600' : 'text-slate-300'}`}>Đọc 2 lần (Listen again)</label>
+                    <label htmlFor="read-count" className={`text-xs font-medium ${isSSML ? 'text-slate-600' : 'text-slate-200'}`}>Số lần đọc:</label>
+                    <input 
+                      type="number" 
+                      id="read-count"
+                      min="1" 
+                      max="10" 
+                      value={readCount} 
+                      onChange={e => setReadCount(parseInt(e.target.value) || 1)} 
+                      disabled={isSSML}
+                      className="w-14 px-2 py-1 text-xs bg-slate-900 border border-slate-600 rounded focus:ring-1 focus:ring-blue-500 outline-none text-white shadow-inner disabled:opacity-50"
+                    />
                   </div>
+
+                  {readCount > 1 && (
+                    <div className="flex items-center gap-2 bg-blue-900/20 px-2 py-1 rounded border border-blue-900/50">
+                      <input type="checkbox" id="cb-listen-again" checked={enableListenAgain} onChange={e => setEnableListenAgain(e.target.checked)} disabled={isSSML} className="h-4 w-4 rounded border-slate-600 bg-slate-700 text-blue-600 focus:ring-blue-500 disabled:opacity-50 cursor-pointer" />
+                      <label htmlFor="cb-listen-again" className={`text-xs font-medium cursor-pointer ${isSSML ? 'text-slate-600' : 'text-blue-300'}`}>Đọc "Listen again!"</label>
+                    </div>
+                  )}
                   
                   <div className="flex items-center gap-2">
-                    <input type="checkbox" id="cb-ting" checked={enableTingSound} onChange={e => setEnableTingSound(e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-700 text-blue-600 focus:ring-blue-500" />
-                    <label htmlFor="cb-ting" className="text-xs text-slate-300">Âm "Ting" kết thúc</label>
+                    <input type="checkbox" id="cb-ting" checked={enableTingSound} onChange={e => setEnableTingSound(e.target.checked)} className="h-4 w-4 rounded border-slate-600 bg-slate-700 text-blue-600 focus:ring-blue-500 cursor-pointer" />
+                    <label htmlFor="cb-ting" className="text-xs font-medium text-slate-200 cursor-pointer">Âm "Ting" kết thúc</label>
                   </div>
                 </div>
               </div>
